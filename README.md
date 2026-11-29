@@ -3,7 +3,8 @@
 Lyrem is a Rust-based security analysis tool for Linux ELF binaries.
 
 It parses ELF metadata and reports security-relevant properties such as NX, PIE,
-RELRO, dynamic linking, interpreter presence, and RWX segments.
+RELRO, dynamic linking, interpreter presence, and RWX segments. It can analyze a
+single binary or scan a directory for suspicious ELF files.
 
 Lyrem does **not** try to prove that a binary is vulnerable. Its goal is to
 provide a clear and structured overview of how a Linux binary was built.
@@ -25,7 +26,9 @@ Documentation: <https://vbrochard.github.io/Lyrem/>
 | Program Headers | Type, permissions, offsets, virtual/physical addresses, sizes, alignment |
 | Dynamic Section | Dynamic entries used for linking and RELRO analysis |
 | Security Analysis | NX, PIE, RELRO, RWX segments, dynamic segment, interpreter |
-| Output modes | Human-readable output, full report, JSON |
+| Directory scanning | Scan a directory for ELF files and report suspicious findings |
+| Recursive scanning | Optional recursive traversal with `--rec` |
+| Output modes | Human-readable output, full report, JSON for single-file analysis |
 | Testing | Integration tests with generated ELF assets |
 | CI | Format check, Clippy, tests, coverage, documentation |
 
@@ -42,61 +45,56 @@ Documentation: <https://vbrochard.github.io/Lyrem/>
 
 ## Usage
 
-Analyze a binary:
+### Analyze a file
 
 ```bash
-lyrem /usr/bin/bash
+lyrem file /usr/bin/bash
 ```
 
-By default, Lyrem displays a security-focused report:
-
-```text
-Security Analysis
------------------
-NX               : Enabled
-PIE              : Enabled
-Dynamic Segment  : Yes
-RELRO            : Full
-Interpreter      : Yes
-RWX Segments     : None
-```
+By default, Lyrem displays a security-focused report.
 
 Display the full ELF report:
 
 ```bash
-lyrem --full /usr/bin/bash
+lyrem file /usr/bin/bash --full
 ```
 
 Generate JSON output:
 
 ```bash
-lyrem --json /usr/bin/bash
+lyrem file /usr/bin/bash --json
 ```
 
 Redirect JSON output to a file:
 
 ```bash
-lyrem --json /usr/bin/bash > bash.json
+lyrem file /usr/bin/bash --json > bash.json
 ```
 
-Show available options:
+### Scan a directory
+
+Scan only the files directly inside a directory:
+
+```bash
+lyrem scan /usr/bin
+```
+
+Include files in nested directories:
+
+```bash
+lyrem scan /usr/bin --rec
+```
+
+The scan reports the number of files scanned, the number of ELF files found,
+and suspicious ELF files with their security findings.
+
+### Help
 
 ```bash
 lyrem --help
+lyrem file --help
+lyrem scan --help
 ```
-
-## Example
-
-```bash
-lyrem --full /usr/bin/bash
-```
-
-The full report includes:
-
-- file information;
-- ELF header metadata;
-- security analysis;
-- Program Headers.
 
 ## Installation
 
@@ -110,25 +108,19 @@ cargo build --release
 
 The release binary will be available at:
 
-```bash
+```text
 target/release/lyrem
 ```
 
-You can run it directly:
+## Development and Tests
 
-```bash
-./target/release/lyrem /usr/bin/bash
-```
-
-## Development
-
-Lyrem uses generated ELF test assets. Before running the test suite, build them:
+Lyrem uses generated ELF test assets. Build them before running the test suite:
 
 ```bash
 make -C tests/assets/src
 ```
 
-Then run tests :
+Then run the tests:
 
 ```bash
 cargo test
@@ -136,32 +128,32 @@ cargo test
 
 ## Test Assets
 
-The test suite uses small generated ELF binaries to validate parsing and security
-analysis behavior.
+The test suite uses small generated ELF binaries to validate parsing, security
+analysis, and directory scanning behavior.
 
 | Asset | Purpose |
 |---|---|
 | `hello` | Non-PIE executable |
 | `hello.o` | Relocatable object file |
 | `libhello.so` | Shared library |
-| `hello_pie_partial_relro` | PIE binary with partial RELRO |
-| `hello_nopie_full_relro` | Non-PIE binary with full RELRO |
-| `hello_execstack` | Binary with executable stack |
-| `hello_norelro` | Binary without RELRO |
 | `rwx` | Assembly-generated binary with a RWX `LOAD` segment |
-| `not_elf.txt` | Invalid non-ELF input |
+| `hello_pie_partial_relro` | PIE binary with partial RELRO |
+| `rec/hello_nopie_full_relro` | Non-PIE binary with full RELRO |
+| `rec/hello_execstack` | Binary with executable stack |
+| `rec/hello_norelro` | Binary without RELRO |
+| `rec/not_elf.txt` | Invalid non-ELF input used by directory scan tests |
 
 Generated binaries are not committed to the repository. They are produced from
 the sources in `tests/assets/src`.
 
 ## Project Goals
 
-Lyrem 1.0.0 focuses on:
+Lyrem focuses on:
 
 - understanding the ELF format through manual parsing;
 - building a security-oriented binary analysis tool;
 - keeping the parser independent from external ELF parsing libraries;
-- providing a clean CLI and JSON output;
+- providing file analysis, directory scanning, and JSON output;
 - maintaining tests, CI, coverage, and generated documentation.
 
 ## Limitations
@@ -178,6 +170,7 @@ relevant to binary hardening.
 - Shared library name extraction
 - Symbol table parsing
 - Build ID and ELF notes
+- JSON output for directory scans
 - More output modes
 - Optional colored CLI output
 - Broader architecture and ELF32 test coverage
