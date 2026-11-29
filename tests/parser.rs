@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn test_parse_execstack() {
-        let path = Path::new("tests/assets/generated/hello_execstack");
+        let path = Path::new("tests/assets/generated/rec/hello_execstack");
         let result = parse_elf(path);
         assert!(result.is_ok());
         let elf = result.unwrap();
