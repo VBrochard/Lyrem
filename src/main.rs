@@ -6,6 +6,7 @@ use lyrem::elf::security::analyze;
 use lyrem::output::cli::print_error;
 use lyrem::output::cli::print_metadata;
 use lyrem::output::cli::print_program_headers;
+use lyrem::output::cli::print_scan_report;
 use lyrem::output::cli::print_security_analysis;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -34,6 +35,9 @@ enum Commands {
     Scan {
         /// Directory to scan
         directory: PathBuf,
+        // Recursive scan
+        #[arg(long)]
+        rec: bool,
     },
 }
 
@@ -71,20 +75,13 @@ fn main() {
             Err(error) => print_error(&error),
         },
 
-        Commands::Scan { directory } => match lyrem::scanner::scan_directory(&directory) {
-            Ok(report) => {
-                println!("Scanned files    : {}", report.scanned_files);
-                println!("ELF files        : {}", report.elf_files);
-                println!("Suspicious files : {}", report.suspicious_files);
-
-                for finding in report.findings {
-                    println!("\n{}", finding.path.display());
-                    for issue in finding.issues {
-                        println!("  - {issue:?}");
-                    }
+        Commands::Scan { directory, rec } => {
+            match lyrem::scanner::scan_directory(&directory, rec) {
+                Ok(report) => {
+                    print_scan_report(&report);
                 }
+                Err(error) => eprintln!("Scan error: {error}"),
             }
-            Err(error) => eprintln!("Scan error: {error}"),
-        },
+        }
     }
 }

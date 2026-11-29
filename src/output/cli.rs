@@ -1,6 +1,7 @@
 use crate::elf::metadata::ElfMetadata;
 use crate::elf::parser::ElfError;
 use crate::elf::security::SecurityAnalysis;
+use crate::scanner::ScanReport;
 
 pub fn print_metadata(metadata: &ElfMetadata) {
     println!("File Information");
@@ -82,6 +83,30 @@ pub fn print_security_analysis(analysis: &SecurityAnalysis) {
             println!("Virt. Addr       : 0x{:X}", segment.virtual_address);
             println!("File Size        : {} bytes", segment.file_size);
             println!("Memory Size      : {} bytes", segment.memory_size);
+        }
+    }
+}
+
+pub fn print_scan_report(report: &ScanReport) {
+    println!("Scan Summary");
+    println!("------------");
+    println!("Scanned files    : {}", report.scanned_files);
+    println!("ELF files        : {}", report.elf_files);
+    println!("Suspicious files : {}", report.suspicious_files);
+
+    if report.findings.is_empty() {
+        println!("\nNo suspicious ELF files found.");
+        return;
+    }
+
+    println!("\nFindings");
+    println!("--------");
+
+    for finding in &report.findings {
+        println!("\n{}", finding.path.display());
+
+        for issue in &finding.issues {
+            println!("  - {issue:?}");
         }
     }
 }

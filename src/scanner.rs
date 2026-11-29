@@ -48,7 +48,7 @@ fn find_issues(analysis: &SecurityAnalysis) -> Vec<ScanIssue> {
     result
 }
 
-pub fn scan_directory(path: &Path) -> Result<ScanReport, io::Error> {
+pub fn scan_directory(path: &Path, recursif: bool) -> Result<ScanReport, io::Error> {
     let find: Vec<ScanFinding> = Vec::new();
     let mut response = ScanReport {
         scanned_files: 0,
@@ -56,25 +56,37 @@ pub fn scan_directory(path: &Path) -> Result<ScanReport, io::Error> {
         suspicious_files: 0,
         findings: find,
     };
+    scan_directory_rec(path, recursif, &mut response)?;
+    Ok(response)
+}
+
+fn scan_directory_rec(
+    path: &Path,
+    recursif: bool,
+    reportscan: &mut ScanReport,
+) -> Result<(), io::Error> {
     let entries = read_dir(path)?;
     for entry_result in entries {
         let ent = entry_result?;
         if ent.file_type()?.is_file() {
-            response.scanned_files += 1;
+            reportscan.scanned_files += 1;
             if let Ok(metadata) = parse_elf(&ent.path()) {
-                response.elf_files += 1;
+                reportscan.elf_files += 1;
                 let analyse = analyze(&metadata);
                 let issues = find_issues(&analyse);
                 if !issues.is_empty() {
-                    response.suspicious_files += 1;
+                    reportscan.suspicious_files += 1;
                     let report = ScanFinding {
                         path: ent.path(),
                         issues,
                     };
-                    response.findings.push(report);
+                    reportscan.findings.push(report);
                 }
             }
         }
+        if ent.file_type()?.is_dir() && recursif {
+            scan_directory_rec(&ent.path(), recursif, reportscan)?;
+        }
     }
-    Ok(response)
+    Ok(())
 }
